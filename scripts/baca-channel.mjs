@@ -16,8 +16,15 @@ const keTelegram = ($, el) => $(el).contents().map((_, n) => {
     return TAG[n.name] ? `<${TAG[n.name]}>${isi}</${TAG[n.name]}>` : isi;
 }).get().join('');
 
+// Gambar bisa berupa foto biasa atau gambar pratinjau link
+const cariFoto = ($, m) => {
+    const gaya = $(m).find('.tgme_widget_message_photo_wrap, .link_preview_image, .link_preview_right_image').first().attr('style') || '';
+    return gaya.match(/url\(['"]?(.+?)['"]?\)/)?.[1];
+};
+
 async function ambilPosts() {
     const posts = new Map();
+    const fotoSaja = new Map(); // gambar yang diposting tanpa teks
     let before = '';
     for (let halaman = 0; halaman < 30; halaman++) {
         const res = await fetch(`https://t.me/s/${CHANNEL}${before && `?before=${before}`}`);
@@ -29,17 +36,21 @@ async function ambilPosts() {
             ids.push(id);
             const el = $(m).find('.tgme_widget_message_text.js-message_text').last();
             const text = el.length ? keTelegram($, el).trim() : '';
+            if (!text && cariFoto($, m)) fotoSaja.set(id, cariFoto($, m));
             // Hanya ambil postingan berisi harga (mis. 6.660); menu link dilewati
             if (/\d\.\d{3}/.test(text)) {
-                const gaya = $(m).find('.tgme_widget_message_photo_wrap').first().attr('style') || '';
-                posts.set(id, { id, text, foto: gaya.match(/url\('(.+?)'\)/)?.[1] });
+                
+                posts.set(id, { id, text, foto: cariFoto($, m) });
             }
         });
         const tertua = Math.min(...ids);
         if (!ids.length || tertua <= 1 || tertua === before) break;
         before = tertua;
     }
-    return { posts: [...posts.values()].sort((a, b) => a.id - b.id) };
+    const hasil = [...posts.values()].sort((a, b) => a.id - b.id);
+    // Pasangkan dengan gambar yang diposting tepat sebelum teks harga
+    for (const h of hasil) h.foto ||= fotoSaja.get(h.id - 1);
+    return { posts: hasil };
 }
 
 const { posts } = await ambilPosts();
@@ -57,6 +68,7 @@ for (const p of posts) {
         // Sidik isi file, supaya gambar yang diganti tidak tertahan cache
         p.gambar = `${DASAR}/${p.id}.jpg?v=${createHash('md5').update(isi).digest('hex').slice(0, 8)}`;
     }
+    console.log(`Postingan ${p.id}: ${p.gambar ? 'ada gambar' : 'TANPA gambar'}`);
     delete p.foto;
 }
 writeFileSync('harga.json', JSON.stringify({ posts }, null, 2));
