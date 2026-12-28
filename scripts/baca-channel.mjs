@@ -40,7 +40,6 @@ async function ambilPosts() {
             if (!text && cariFoto($, m)) fotoSaja.set(id, cariFoto($, m));
             // Hanya ambil postingan berisi harga (mis. 6.660); menu link dilewati
             if (/\d\.\d{3}/.test(text)) {
-                
                 posts.set(id, { id, text, foto: cariFoto($, m) });
             }
         });
