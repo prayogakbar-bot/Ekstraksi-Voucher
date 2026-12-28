@@ -1,5 +1,6 @@
 // Membaca daftar harga dari channel publik, lalu menyimpannya ke harga.json
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import * as cheerio from 'cheerio';
 
 const CHANNEL = 'productifyone';
@@ -29,7 +30,10 @@ async function ambilPosts() {
             const el = $(m).find('.tgme_widget_message_text.js-message_text').last();
             const text = el.length ? keTelegram($, el).trim() : '';
             // Hanya ambil postingan berisi harga (mis. 6.660); menu link dilewati
-            if (/\d\.\d{3}/.test(text)) posts.set(id, { id, text });
+            if (/\d\.\d{3}/.test(text)) {
+                const gaya = $(m).find('.tgme_widget_message_photo_wrap').first().attr('style') || '';
+                posts.set(id, { id, text, foto: gaya.match(/url\('(.+?)'\)/)?.[1] });
+            }
         });
         const tertua = Math.min(...ids);
         if (!ids.length || tertua <= 1 || tertua === before) break;
@@ -41,5 +45,19 @@ async function ambilPosts() {
 const { posts } = await ambilPosts();
 // Jangan timpa data lama kalau hasilnya kosong
 if (!posts.length) throw new Error('Tidak ada daftar harga yang terbaca');
+// Unduh gambar ke folder gambar/, karena link dari Telegram bisa kedaluwarsa
+mkdirSync('gambar', { recursive: true });
+const DASAR = 'https://raw.githubusercontent.com/prayogakbar-bot/Ekstraksi-Voucher/main/gambar';
+for (const p of posts) {
+    if (p.foto) {
+        const res = await fetch(p.foto);
+        if (!res.ok) throw new Error(`Gambar postingan ${p.id} gagal diunduh`);
+        const isi = Buffer.from(await res.arrayBuffer());
+        writeFileSync(`gambar/${p.id}.jpg`, isi);
+        // Sidik isi file, supaya gambar yang diganti tidak tertahan cache
+        p.gambar = `${DASAR}/${p.id}.jpg?v=${createHash('md5').update(isi).digest('hex').slice(0, 8)}`;
+    }
+    delete p.foto;
+}
 writeFileSync('harga.json', JSON.stringify({ posts }, null, 2));
 console.log(`${posts.length} daftar harga tersimpan`);
