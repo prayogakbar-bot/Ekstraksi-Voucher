@@ -1,0 +1,20 @@
+# Simpan sebagai .github/workflows/harga.yml
+name: Update daftar harga
+on:
+  schedule:
+    - cron: '7 * * * *'   # tiap jam
+  workflow_dispatch:       # tombol jalankan manual
+jobs:
+  harga:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix scripts firebase-admin@13.0.0
+      - run: node scripts/harga.mjs
+        env:
+          DIGI_USERNAME: ${{ secrets.DIGI_USERNAME }}
+          DIGI_API_KEY: ${{ secrets.DIGI_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
