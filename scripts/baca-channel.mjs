@@ -16,9 +16,10 @@ const keTelegram = ($, el) => $(el).contents().map((_, n) => {
     return TAG[n.name] ? `<${TAG[n.name]}>${isi}</${TAG[n.name]}>` : isi;
 }).get().join('');
 
-// Gambar bisa berupa foto biasa atau gambar pratinjau link
+// Hanya foto yang benar-benar diposting. Gambar pratinjau link (logo website dsb.)
+// tidak diambil, supaya postingan teks tetap terkirim sebagai teks.
 const cariFoto = ($, m) => {
-    const gaya = $(m).find('.tgme_widget_message_photo_wrap, .link_preview_image, .link_preview_right_image').first().attr('style') || '';
+    const gaya = $(m).find('.tgme_widget_message_photo_wrap').first().attr('style') || '';
     return gaya.match(/url\(['"]?(.+?)['"]?\)/)?.[1];
 };
 
